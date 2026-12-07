@@ -1,17 +1,17 @@
-import { createContext, useContext, useState } from "react";
-
-const AuthContext = createContext(null);
+import { useState } from "react";
+import { AuthContext } from "./auth-context.js";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const login = async (email) =>
-    setUser({ id: 1, name: email.split("@")[0], email }); // TODO Unit 2: POST /auth/login
-  const logout = () => setUser(null);
-  return <AuthContext value={{ user, login, logout }}>{children}</AuthContext>;
-}
 
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
-  return ctx;
-};
+  const login = async (email) =>
+    setUser({ id: 1, name: email.split("@")[0], email });
+
+  const logout = () => setUser(null);
+
+  return (
+    <AuthContext value={{ user, login, logout }}>
+      {children}
+    </AuthContext>
+  );
+}
