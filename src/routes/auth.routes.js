@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.js";
 import { validateBody } from "../middleware/validate-body.js";
@@ -29,12 +30,19 @@ export function createAuthRouter(
   router.post("/refresh", authController.refresh);
   router.post("/logout", authController.logout);
 
+  router.get(
+    "/me",
+    authenticate(tokenService),
+    authController.me,
+  );
+
   router.patch(
     "/password",
     authenticate(tokenService),
     validateBody(changePasswordSchema),
     authController.changePassword,
   );
+
   // GitHub OAuth 2.0
   router.get("/github", githubOAuthController.start);
   router.get("/github/callback", githubOAuthController.callback);

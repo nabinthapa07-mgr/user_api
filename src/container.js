@@ -23,8 +23,9 @@ export function createContainer(overrides = {}) {
   const usersService =
     overrides.usersService ??
     new UsersService(usersRepository, {
-      hash: overrides.hashPassword,
-    });
+  hash: overrides.hashPassword,
+  verify: overrides.verifyPassword,
+});
 
   const tokenService =
     overrides.tokenService ??

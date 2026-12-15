@@ -1,3 +1,4 @@
+
 import { config } from "../config/env.js";
 
 const COOKIE_NAME = "refreshToken";
@@ -77,5 +78,10 @@ export class AuthController {
 
     res.clearCookie(COOKIE_NAME, cookieOptions);
     res.status(204).end();
+  };
+
+  me = async (req, res) => {
+    const user = await this.auth.users.getById(req.user.id);
+    res.json({ data: user });
   };
 }

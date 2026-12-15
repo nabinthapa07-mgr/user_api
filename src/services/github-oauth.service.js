@@ -41,6 +41,10 @@ export class GithubOAuthService {
   }
 
   async completeAuthorization(code, state) {
+    if (!code || typeof code !== "string") {
+      throw unauthorized("Missing GitHub authorization code");
+    }
+
     const pending = this.pending.get(state);
     this.pending.delete(state);
 

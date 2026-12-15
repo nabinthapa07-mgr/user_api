@@ -37,7 +37,6 @@ describe("GitHub OAuth service", () => {
 
   it("creates an authorization URL with PKCE and state", () => {
     const { service } = setup();
-
     const url = new URL(service.createAuthorizationUrl());
 
     expect(url.origin).toBe("https://github.com");
@@ -50,7 +49,6 @@ describe("GitHub OAuth service", () => {
 
   it("completes authorization and creates a user session", async () => {
     const { service, githubClient, authService } = setup();
-
     const url = new URL(service.createAuthorizationUrl());
     const state = url.searchParams.get("state");
 
@@ -77,5 +75,68 @@ describe("GitHub OAuth service", () => {
     await expect(
       service.completeAuthorization("test-code", "invalid-state"),
     ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("includes the required GitHub email scope", () => {
+    const { service } = setup();
+    const url = new URL(service.createAuthorizationUrl());
+
+    expect(url.searchParams.get("scope")).toContain("read:user");
+    expect(url.searchParams.get("scope")).toContain("user:email");
+  });
+
+  it("uses a different state for each authorization request", () => {
+    const { service } = setup();
+    const first = new URL(service.createAuthorizationUrl());
+    const second = new URL(service.createAuthorizationUrl());
+
+    expect(first.searchParams.get("state")).not.toBe(
+      second.searchParams.get("state"),
+    );
+  });
+
+  it("uses a different PKCE challenge for each authorization request", () => {
+    const { service } = setup();
+    const first = new URL(service.createAuthorizationUrl());
+    const second = new URL(service.createAuthorizationUrl());
+
+    expect(first.searchParams.get("code_challenge")).not.toBe(
+      second.searchParams.get("code_challenge"),
+    );
+  });
+
+  it("rejects a missing authorization code", async () => {
+    const { service } = setup();
+    const url = new URL(service.createAuthorizationUrl());
+    const state = url.searchParams.get("state");
+
+    await expect(
+      service.completeAuthorization("", state),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("rejects a missing state", async () => {
+    const { service } = setup();
+
+    await expect(
+      service.completeAuthorization("test-code", ""),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("does not create a session when GitHub email lookup fails", async () => {
+    const { service, authService, githubClient } = setup();
+
+    githubClient.getPrimaryEmail.mockRejectedValue(
+      new Error("Email lookup failed"),
+    );
+
+    const url = new URL(service.createAuthorizationUrl());
+    const state = url.searchParams.get("state");
+
+    await expect(
+      service.completeAuthorization("test-code", state),
+    ).rejects.toThrow("Email lookup failed");
+
+    expect(authService.loginWithGithub).not.toHaveBeenCalled();
   });
 });
