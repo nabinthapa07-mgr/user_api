@@ -1,9 +1,12 @@
+
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createContainer } from "../../src/container.js";
 
 const USERS = "/api/v1/users";
+const JWT_SECRET = "integration-test-secret-at-least-32-characters";
+
 const sita = {
   firstName: "Sita",
   lastName: "Gurung",
@@ -15,18 +18,38 @@ const sita = {
 describe("Users API (integration)", () => {
   let app;
   let container;
+  let adminToken;
+  let customerToken;
+
+  const auth = (token) => ({
+    Authorization: `Bearer ${token}`,
+  });
 
   beforeEach(() => {
-    // A brand-new container per test = a brand-new empty "database". Tests can't affect each other.
-    // We also inject a fast fake hasher: possible ONLY because of Dependency Injection.
     container = createContainer({
       hashPassword: async (plain) => `fake-hash:${plain}`,
+      jwtSecret: JWT_SECRET,
     });
+
+    adminToken = container.tokenService.signAccessToken({
+      id: "admin-id",
+      role: "admin",
+    });
+
+    customerToken = container.tokenService.signAccessToken({
+      id: "customer-id",
+      role: "customer",
+    });
+
     app = createApp(container);
   });
 
   it("POST → 201, and the injected hasher was used", async () => {
-    const res = await request(app).post(USERS).send(sita);
+    const res = await request(app)
+      .post(USERS)
+      .set(auth(adminToken))
+      .send(sita);
+
     expect(res.status).toBe(201);
     expect(res.body.data).not.toHaveProperty("passwordHash");
 
@@ -35,21 +58,54 @@ describe("Users API (integration)", () => {
   });
 
   it("each test starts with an empty store", async () => {
-    const res = await request(app).get(USERS);
+    const res = await request(app)
+      .get(USERS)
+      .set(auth(adminToken));
+
     expect(res.body.meta.total).toBe(0);
   });
 
   it("full lifecycle: create → get → patch → delete → 404", async () => {
-    const { body } = await request(app).post(USERS).send(sita);
+    const { body } = await request(app)
+      .post(USERS)
+      .set(auth(adminToken))
+      .send(sita);
+
     const url = `${USERS}/${body.data.id}`;
 
-    expect((await request(app).get(url)).status).toBe(200);
     expect(
-      (await request(app).patch(url).send({ phone: "+977-9811111111" })).body
-        .data.phone,
+      (await request(app).get(url).set(auth(adminToken))).status,
+    ).toBe(200);
+
+    expect(
+      (
+        await request(app)
+          .patch(url)
+          .set(auth(adminToken))
+          .send({ phone: "+977-9811111111" })
+      ).body.data.phone,
     ).toBe("+977-9811111111");
-    expect((await request(app).delete(url)).status).toBe(204);
-    expect((await request(app).get(url)).status).toBe(404);
+
+    expect(
+      (await request(app).delete(url).set(auth(adminToken))).status,
+    ).toBe(204);
+
+    expect(
+      (await request(app).get(url).set(auth(adminToken))).status,
+    ).toBe(404);
+  });
+
+  it("rejects requests without an access token", async () => {
+    const res = await request(app).get(USERS);
+    expect(res.status).toBe(401);
+  });
+
+  it("customers cannot list users", async () => {
+    const res = await request(app)
+      .get(USERS)
+      .set(auth(customerToken));
+
+    expect(res.status).toBe(403);
   });
 
   describe("custom middleware", () => {
@@ -58,31 +114,39 @@ describe("Users API (integration)", () => {
         .post(USERS)
         .type("form")
         .send("firstName=Sita");
+
       expect(res.status).toBe(415);
       expect(res.headers["content-type"]).toMatch(/application\/problem\+json/);
     });
 
-    it("validateIdParam: GET /users/123 → 400 (not 404)", async () => {
-      const res = await request(app).get(`${USERS}/123`);
+    it("validateIdParam: GET /users/123 → 400", async () => {
+      const res = await request(app)
+        .get(`${USERS}/123`)
+        .set(auth(adminToken));
+
       expect(res.status).toBe(400);
       expect(res.body.detail).toBe("id must be a valid UUID");
     });
 
     it("validateIdParam also guards PATCH and DELETE", async () => {
-      expect(
-        (
-          await request(app)
-            .patch(`${USERS}/abc`)
-            .send({ phone: "+977-9811111111" })
-        ).status,
-      ).toBe(400);
-      expect((await request(app).delete(`${USERS}/abc`)).status).toBe(400);
+      const patch = await request(app)
+        .patch(`${USERS}/abc`)
+        .set(auth(adminToken))
+        .send({ phone: "+977-9811111111" });
+
+      const remove = await request(app)
+        .delete(`${USERS}/abc`)
+        .set(auth(adminToken));
+
+      expect(patch.status).toBe(400);
+      expect(remove.status).toBe(400);
     });
 
-    it("a valid but unknown UUID still reaches the service → 404", async () => {
-      const res = await request(app).get(
-        `${USERS}/15cfde80-9253-4e58-a113-a87a9e67498a`,
-      );
+    it("a valid but unknown UUID reaches the service → 404", async () => {
+      const res = await request(app)
+        .get(`${USERS}/15cfde80-9253-4e58-a113-a87a9e67498a`)
+        .set(auth(adminToken));
+
       expect(res.status).toBe(404);
     });
   });
@@ -94,9 +158,23 @@ describe("Users API (integration)", () => {
         meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
       }),
     };
-    const fakeApp = createApp(createContainer({ usersService: fakeService }));
 
-    const res = await request(fakeApp).get(USERS);
+    const fakeContainer = createContainer({
+      usersService: fakeService,
+      jwtSecret: JWT_SECRET,
+    });
+
+    const token = fakeContainer.tokenService.signAccessToken({
+      id: "admin-id",
+      role: "admin",
+    });
+
+    const fakeApp = createApp(fakeContainer);
+
+    const res = await request(fakeApp)
+      .get(USERS)
+      .set(auth(token));
+
     expect(res.body.data).toEqual([{ id: "x", firstName: "Fake" }]);
   });
 });
