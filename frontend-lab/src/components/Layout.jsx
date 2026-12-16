@@ -1,7 +1,7 @@
 
 import { NavLink, Outlet } from "react-router-dom";
-import { useTheme } from "../context/ThemeContext.jsx";
-import { useAuth } from "../context/AuthContext.jsx";
+import { useTheme } from "../context/useTheme.js";
+import { useAuth } from "../context/useAuth.js";
 import { Button } from "./ui/Button.jsx";
 
 export default function Layout() {
