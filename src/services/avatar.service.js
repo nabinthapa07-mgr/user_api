@@ -1,3 +1,4 @@
+
 import { randomUUID } from "node:crypto";
 import { badRequest, forbidden, notFound } from "../utils/http-error.js";
 
@@ -52,9 +53,12 @@ export class AvatarService {
       throw notFound("Avatar not found");
     }
 
+    // Preserve the avatar before clearing it.
+    const avatar = user.avatar;
+
     await this.usersService.setAvatar(userId, null);
 
-    const keys = Object.values(user.avatar.variants ?? {})
+    const keys = Object.values(avatar.variants ?? {})
       .map((variant) => variant.key)
       .filter(Boolean);
 

@@ -5,20 +5,25 @@ import { ImageService } from "../../src/services/image.service.js";
 describe("ImageService", () => {
   const service = new ImageService();
 
-  const createPng = () =>
-    sharp({
+  const createImage = (format = "png") => {
+    const image = sharp({
       create: {
         width: 100,
         height: 100,
         channels: 3,
         background: { r: 255, g: 0, b: 0 },
       },
-    })
-      .png()
-      .toBuffer();
+    });
+
+    if (format === "jpeg") return image.jpeg().toBuffer();
+    if (format === "webp") return image.webp().toBuffer();
+    if (format === "tiff") return image.tiff().toBuffer();
+
+    return image.png().toBuffer();
+  };
 
   it("processes a valid PNG into three WebP variants", async () => {
-    const result = await service.process(await createPng());
+    const result = await service.process(await createImage());
 
     expect(result.contentType).toBe("image/webp");
     expect(Object.keys(result.variants)).toEqual(["64", "256", "512"]);
@@ -49,8 +54,34 @@ describe("ImageService", () => {
   });
 
   it("rejects an empty buffer", async () => {
+    await expect(service.process(Buffer.alloc(0))).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("rejects input that is not a Buffer", async () => {
+    await expect(service.process("not a buffer")).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("rejects unsupported TIFF images", async () => {
     await expect(
-      service.process(Buffer.alloc(0)),
+      service.process(await createImage("tiff")),
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("accepts valid JPEG images", async () => {
+    const result = await service.process(await createImage("jpeg"));
+
+    expect(result.contentType).toBe("image/webp");
+    expect(Object.keys(result.variants)).toEqual(["64", "256", "512"]);
+  });
+
+  it("accepts valid WebP images", async () => {
+    const result = await service.process(await createImage("webp"));
+
+    expect(result.contentType).toBe("image/webp");
+    expect(Object.keys(result.variants)).toEqual(["64", "256", "512"]);
   });
 });
