@@ -1,30 +1,26 @@
-import { createApp } from "./app.js";
-import { config } from "./config/env.js";
-import { createContainer } from "./container.js";
-import { bootstrapAdmin } from "./data/bootstrap-admin.js";
 
-const container = createContainer();
+export async function bootstrapAdmin(usersService, { email, password }) {
+  if (!email || !password) {
+    throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD must be configured");
+  }
 
-// Create the admin account before accepting requests.
-await bootstrapAdmin(container.usersService, {
-  email: config.adminEmail,
-  password: config.adminPassword,
-});
+  const existing = await usersService.users.findByEmail(email);
 
-const app = createApp(container);
+  if (existing) {
+    if (existing.role !== "admin") {
+      return usersService.changeRole(existing.id, "admin");
+    }
 
-const server = app.listen(config.port, config.host, () => {
-  console.log(
-    `👤 Users API on http://${config.host}:${config.port} (${config.env}, pid ${process.pid})`,
+    return usersService.getById(existing.id);
+  }
+
+  return usersService.create(
+    {
+      firstName: "Admin",
+      lastName: "User",
+      email,
+      password,
+    },
+    { role: "admin" },
   );
-});
-
-function shutdown(signal) {
-  console.log(`${signal} received — shutting down`);
-  server.close(() => process.exit(0));
-  server.closeIdleConnections();
-  setTimeout(() => process.exit(1), 10_000).unref();
 }
-
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);

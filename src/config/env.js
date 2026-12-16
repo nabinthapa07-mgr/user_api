@@ -21,11 +21,14 @@ const toDays = (value, fallback) => {
 
 export const config = Object.freeze({
   env: process.env.NODE_ENV ?? "development",
+  isProduction: process.env.NODE_ENV === "production",
+  isTest: process.env.NODE_ENV === "test",
+
   port: toInt(process.env.PORT, 3000),
   host: process.env.HOST ?? "127.0.0.1",
   bodyLimit: process.env.BODY_LIMIT ?? "100kb",
-  isTest: process.env.NODE_ENV === "test",
 
+  // Authentication
   jwtSecret: process.env.JWT_SECRET ?? "",
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL ?? "15m",
   refreshTokenTtl: process.env.REFRESH_TOKEN_TTL ?? "7d",
@@ -39,12 +42,36 @@ export const config = Object.freeze({
     7,
   ),
 
+  // Admin
   adminEmail: process.env.ADMIN_EMAIL ?? "",
   adminPassword: process.env.ADMIN_PASSWORD ?? "",
 
+  // GitHub OAuth
   githubClientId: process.env.GITHUB_CLIENT_ID ?? "",
   githubClientSecret: process.env.GITHUB_CLIENT_SECRET ?? "",
   githubCallbackUrl:
     process.env.GITHUB_CALLBACK_URL ??
     "http://localhost:3000/api/v1/auth/github/callback",
+
+  // File uploads - Assignment 2.4
+  uploads: {
+    driver: process.env.STORAGE_DRIVER ?? "local",
+    localDir: process.env.UPLOADS_DIR ?? "uploads",
+    publicBaseUrl:
+      process.env.PUBLIC_BASE_URL ?? "http://localhost:3000",
+    maxBytes: toInt(
+      process.env.UPLOAD_MAX_BYTES,
+      5 * 1024 * 1024,
+    ),
+  },
+
+  // S3 storage - Assignment 2.4
+  s3: {
+    region: process.env.S3_REGION ?? "us-east-1",
+    bucket: process.env.S3_BUCKET,
+    endpoint: process.env.S3_ENDPOINT,
+    publicUrl: process.env.S3_PUBLIC_URL,
+    accessKeyId: process.env.S3_ACCESS_KEY_ID,
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+  },
 });

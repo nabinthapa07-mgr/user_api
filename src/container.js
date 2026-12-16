@@ -1,6 +1,7 @@
 import { UsersController } from "./controllers/users.controller.js";
 import { AuthController } from "./controllers/auth.controller.js";
 import { GithubOAuthController } from "./controllers/github-oauth.controller.js";
+import { AvatarController } from "./controllers/avatar.controller.js";
 
 import { UsersRepository } from "./repositories/users.repository.js";
 import { RefreshTokensRepository } from "./repositories/refresh-tokens.repository.js";
@@ -10,6 +11,12 @@ import { TokenService } from "./services/token.service.js";
 import { AuthService } from "./services/auth.service.js";
 import { GithubOAuthClient } from "./services/github-oauth.client.js";
 import { GithubOAuthService } from "./services/github-oauth.service.js";
+import { ImageService } from "./services/image.service.js";
+import { AvatarService } from "./services/avatar.service.js";
+
+import { LocalDiskStorage } from "./storage/local-disk.storage.js";
+import { S3Storage } from "./storage/s3.storage.js";
+import { createAvatarUpload } from "./middleware/upload.js";
 
 import { config } from "./config/env.js";
 
@@ -23,9 +30,9 @@ export function createContainer(overrides = {}) {
   const usersService =
     overrides.usersService ??
     new UsersService(usersRepository, {
-  hash: overrides.hashPassword,
-  verify: overrides.verifyPassword,
-});
+      hash: overrides.hashPassword,
+      verify: overrides.verifyPassword,
+    });
 
   const tokenService =
     overrides.tokenService ??
@@ -45,8 +52,39 @@ export function createContainer(overrides = {}) {
     overrides.githubOAuthService ??
     new GithubOAuthService(githubClient, authService);
 
+  const storage =
+    overrides.storage ??
+    (config.uploads.driver === "s3"
+      ? new S3Storage(config.s3)
+      : new LocalDiskStorage({
+          root: config.uploads.localDir,
+          publicBaseUrl: config.uploads.publicBaseUrl,
+        }));
+
+  const imageService =
+    overrides.imageService ?? new ImageService();
+
+  const avatarService =
+    overrides.avatarService ??
+    new AvatarService({
+      imageService,
+      storage,
+      usersService,
+      config,
+    });
+
+  const avatarController =
+    overrides.avatarController ?? new AvatarController(avatarService);
+
+  const avatarUpload =
+    overrides.avatarUpload ??
+    createAvatarUpload({
+      maxBytes: config.uploads.maxBytes,
+    });
+
   const usersController = new UsersController(usersService);
   const authController = new AuthController(authService);
+
   const githubOAuthController =
     new GithubOAuthController(githubOAuthService);
 
@@ -61,5 +99,10 @@ export function createContainer(overrides = {}) {
     usersController,
     authController,
     githubOAuthController,
+    storage,
+    imageService,
+    avatarService,
+    avatarController,
+    avatarUpload,
   };
 }
