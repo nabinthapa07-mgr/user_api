@@ -1,25 +1,47 @@
+
 import { Router } from "express";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorize } from "../middleware/authorize.js";
 import { validateBody } from "../middleware/validate-body.js";
 import { validateIdParam } from "../middleware/validate-id.js";
 import {
   createUserSchema,
   updateUserSchema,
 } from "../validators/user.schema.js";
+import { changeRoleSchema } from "../validators/auth.schema.js";
 
-// A factory: the router is built around whatever controller it is given.
-export function createUsersRouter(controller) {
+export function createUsersRouter(controller, tokenService) {
   const router = Router();
 
-  router.param("id", validateIdParam); // every '/:id' route gets UUID validation
+  // Validate IDs before authentication so malformed IDs return 400.
+  router.param("id", validateIdParam);
 
-  router.get("/", controller.list);
+  // All user-management routes require authentication.
+  router.use(authenticate(tokenService));
+
+  router.get("/", authorize("admin"), controller.list);
   router.get("/:id", controller.getById);
-  router.post("/", validateBody(createUserSchema), controller.create);
+
+  router.post(
+    "/",
+    authorize("admin"),
+    validateBody(createUserSchema),
+    controller.create,
+  );
+
   router.patch(
     "/:id",
     validateBody(updateUserSchema, { partial: true }),
     controller.update,
   );
+
+  router.patch(
+    "/:id/role",
+    authorize("admin"),
+    validateBody(changeRoleSchema),
+    controller.changeRole,
+  );
+
   router.delete("/:id", controller.remove);
 
   return router;

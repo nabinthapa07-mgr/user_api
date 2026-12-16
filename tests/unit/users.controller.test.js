@@ -1,10 +1,7 @@
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UsersController } from "../../src/controllers/users.controller.js";
 
-// Thanks to Dependency Injection we can give the controller a FAKE service.
-// No repository, no hashing, no HTTP server — we only test what the controller does.
-
-// A fake Express `res` whose methods record calls and return `res` so they can be chained.
 function fakeRes() {
   const res = {};
   res.status = vi.fn(() => res);
@@ -44,41 +41,60 @@ describe("UsersController", () => {
     });
   });
 
-  it("getById passes the route param to the service", async () => {
+  it("getById allows a customer to read their own profile", async () => {
     service.getById.mockResolvedValue({ id: "u1" });
     const res = fakeRes();
 
-    await controller.getById({ params: { id: "u1" } }, res);
+    await controller.getById(
+      { params: { id: "u1" }, user: { id: "u1", role: "customer" } },
+      res,
+    );
 
     expect(service.getById).toHaveBeenCalledWith("u1");
     expect(res.json).toHaveBeenCalledWith({ data: { id: "u1" } });
   });
 
-  it("remove → 204 with no body", async () => {
+  it("remove → 204 with no body for an admin deleting another user", async () => {
     const res = fakeRes();
-    await controller.remove({ params: { id: "u1" } }, res);
+
+    await controller.remove(
+      { params: { id: "u1" }, user: { id: "admin-1", role: "admin" } },
+      res,
+    );
+
     expect(service.remove).toHaveBeenCalledWith("u1");
     expect(res.status).toHaveBeenCalledWith(204);
     expect(res.end).toHaveBeenCalled();
   });
 
-  it("lets service errors propagate (Express 5 sends them to the error handler)", async () => {
+  it("lets service errors propagate", async () => {
     service.getById.mockRejectedValue(
       Object.assign(new Error("nope"), { status: 404 }),
     );
+
     await expect(
-      controller.getById({ params: { id: "x" } }, fakeRes()),
+      controller.getById(
+        { params: { id: "x" }, user: { id: "x", role: "customer" } },
+        fakeRes(),
+      ),
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("works even when a method is passed around as a plain function (arrow fields keep `this`)", async () => {
+  it("works when list is passed around as a plain function", async () => {
     service.list.mockResolvedValue({
       data: [],
       meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
     });
-    const { list } = controller; // detached, exactly like router.get('/', controller.list)
+
+    const { list } = controller;
     const res = fakeRes();
-    await list({ query: {}, originalUrl: "/api/v1/users" }, res);
+
+    await list({
+      query: {},
+      originalUrl: "/api/v1/users",
+      user: { id: "admin-1", role: "admin" },
+    }, res);
+
     expect(res.json).toHaveBeenCalled();
   });
 });
