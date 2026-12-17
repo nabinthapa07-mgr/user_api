@@ -74,4 +74,21 @@ export const config = Object.freeze({
     accessKeyId: process.env.S3_ACCESS_KEY_ID,
     secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
   },
+  // Security - Assignment 2.5
+  security: {
+    corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:5173")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+
+    apiRateLimit: {
+      windowMs: 15 * 60 * 1000,
+      max: toInt(process.env.RATE_LIMIT_MAX, 300),
+    },
+
+    authRateLimit: {
+      windowMs: 15 * 60 * 1000,
+      max: toInt(process.env.AUTH_RATE_LIMIT_MAX, 5),
+    },
+  },
 });
