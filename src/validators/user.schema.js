@@ -1,33 +1,60 @@
-import {
-  email,
-  lowercase,
-  object,
-  password,
-  pastDate,
-  phone,
-  string,
-  trim,
-} from "./rules.js";
+import { z } from "zod";
 
-const addressShape = {
-  street: { required: true, check: string({ max: 120 }) },
-  city: { required: true, check: string({ max: 80 }) },
-  postalCode: { required: false, check: string({ max: 20 }) },
-  country: { required: true, check: string({ max: 80 }) },
-};
+export const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("Must be a valid email address")
+  .max(254);
 
-// NOTE: "role" is deliberately NOT here. Clients must never choose their own role.
-// New users are always "customer"; Topic 2.3 adds an admin-only endpoint to change roles.
-export const createUserSchema = {
-  firstName: { required: true, check: string({ max: 50 }), transform: trim },
-  lastName: { required: true, check: string({ max: 50 }), transform: trim },
-  email: { required: true, check: email(), transform: lowercase },
-  password: { required: true, check: password() },
-  phone: { required: false, check: phone(), transform: trim },
-  dateOfBirth: { required: false, check: pastDate() },
-  address: { required: false, check: object(addressShape) },
-};
+export const password = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(128)
+  .regex(/[a-z]/, "Password must contain a lowercase letter")
+  .regex(/[A-Z]/, "Password must contain an uppercase letter")
+  .regex(/[0-9]/, "Password must contain a number")
 
-// Profile updates: same fields minus password (password changes get their own flow in Topic 2.3).
-const { password: _omitPassword, ...updatableFields } = createUserSchema;
-export const updateUserSchema = updatableFields;
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(50)
+  .regex(/^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u, "Invalid name");
+
+const phone = z.string().trim().max(30).optional();
+
+const pastDate = z
+  .string()
+  .refine((value) => {
+    const date = new Date(value);
+    return !Number.isNaN(date.getTime()) && date < new Date();
+  }, "Date must be in the past");
+
+const addressSchema = z
+  .object({
+    street: z.string().trim().min(1).max(120),
+    city: z.string().trim().min(1).max(80),
+    postalCode: z.string().trim().max(20).optional(),
+    country: z.string().trim().min(1).max(80),
+  })
+  .strict();
+
+export const createUserSchema = z
+  .object({
+    firstName: name,
+    lastName: name,
+    email,
+    password,
+    phone,
+    dateOfBirth: pastDate.optional(),
+    address: addressSchema.optional(),
+  })
+  .strict();
+
+export const updateUserSchema = createUserSchema
+  .omit({ password: true })
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });

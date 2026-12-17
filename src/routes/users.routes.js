@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -12,7 +13,7 @@ import {
 import { changeRoleSchema } from "../validators/auth.schema.js";
 
 import {
-  createUploadUrlSchema,
+  presignSchema,
   completeUploadSchema,
 } from "../validators/upload.schema.js";
 
@@ -40,7 +41,7 @@ export function createUsersRouter(
 
   router.patch(
     "/:id",
-    validateBody(updateUserSchema, { partial: true }),
+    validateBody(updateUserSchema),
     controller.update,
   );
 
@@ -53,14 +54,12 @@ export function createUsersRouter(
 
   router.delete("/:id", controller.remove);
 
-  // Avatar routes for the currently authenticated user.
   router.post("/me/avatar", avatarUpload, avatarController.upload);
-
   router.delete("/me/avatar", avatarController.remove);
 
   router.post(
     "/me/avatar/upload-url",
-    validateBody(createUploadUrlSchema),
+    validateBody(presignSchema),
     avatarController.createUploadUrl,
   );
 

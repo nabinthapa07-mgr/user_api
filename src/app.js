@@ -1,7 +1,7 @@
+
 import express from "express";
 import cookieParser from "cookie-parser";
 import path from "node:path";
-
 import { config } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
@@ -18,6 +18,7 @@ export function createApp({
   githubOAuthController,
   avatarController,
   avatarUpload,
+  securityMiddleware,
 }) {
   const app = express();
 
@@ -27,11 +28,14 @@ export function createApp({
   app.use(requestId);
   if (!config.isTest) app.use(requestLogger);
 
+  app.use(securityMiddleware.helmet);
+  app.use(securityMiddleware.cors);
+  app.use("/api", securityMiddleware.apiRateLimit);
+
   app.use(cookieParser());
   app.use(requireJson);
   app.use(express.json({ limit: config.bodyLimit }));
 
-  // Serve uploaded images when using local disk storage.
   if (config.uploads.driver === "local") {
     app.use(
       "/uploads",
@@ -48,7 +52,12 @@ export function createApp({
 
   app.use(
     "/api/v1/auth",
-    createAuthRouter(authController, tokenService, githubOAuthController),
+    createAuthRouter(
+      authController,
+      tokenService,
+      githubOAuthController,
+      securityMiddleware,
+    ),
   );
 
   app.use(

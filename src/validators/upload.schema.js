@@ -1,19 +1,17 @@
-import { oneOf, string } from "./rules.js";
+import { z } from "zod";
 
-export const createUploadUrlSchema = {
-  contentType: {
-    required: true,
-    check: oneOf([
+export const presignSchema = z
+  .object({
+    contentType: z.enum([
       "image/jpeg",
       "image/png",
       "image/webp",
     ]),
-  },
-};
+  })
+  .strict();
 
-export const completeUploadSchema = {
-  key: {
-    required: true,
-    check: string({ max: 300 }),
-  },
-};
+export const completeUploadSchema = z
+  .object({
+    key: z.string().trim().min(1).max(300),
+  })
+  .strict();

@@ -12,23 +12,35 @@ export function createAuthRouter(
   authController,
   tokenService,
   githubOAuthController,
+  securityMiddleware,
 ) {
   const router = Router();
 
   router.post(
     "/register",
+    securityMiddleware.authRateLimit,
     validateBody(createUserSchema),
     authController.register,
   );
 
   router.post(
     "/login",
+    securityMiddleware.authRateLimit,
     validateBody(loginSchema),
     authController.login,
   );
 
-  router.post("/refresh", authController.refresh);
-  router.post("/logout", authController.logout);
+  router.post(
+    "/refresh",
+    securityMiddleware.verifyOrigin,
+    authController.refresh,
+  );
+
+  router.post(
+    "/logout",
+    securityMiddleware.verifyOrigin,
+    authController.logout,
+  );
 
   router.get(
     "/me",
