@@ -4,6 +4,7 @@ import { createApp } from "../../src/app.js";
 import { createContainer } from "../../src/container.js";
 import { FakeImageService } from "../fakes/images.js";
 import { MemoryStorage } from "../fakes/memory.storage.js";
+import { FakeUsersRepository } from "../fakes/users.repository.js";
 
 const USERS = "/api/v1/users";
 const JWT_SECRET = "integration-test-secret-at-least-32-characters";
@@ -32,6 +33,7 @@ describe("Avatar API (integration)", () => {
 
   beforeEach(async () => {
     container = createContainer({
+      usersRepository: new FakeUsersRepository(),
       hashPassword: async (plain) => `fake-hash:${plain}`,
       jwtSecret: JWT_SECRET,
       storage: new MemoryStorage(),

@@ -1,8 +1,8 @@
-
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createContainer } from "../../src/container.js";
+import { FakeUsersRepository } from "../fakes/users.repository.js";
 
 const USERS = "/api/v1/users";
 const JWT_SECRET = "integration-test-secret-at-least-32-characters";
@@ -27,6 +27,7 @@ describe("Users API (integration)", () => {
 
   beforeEach(() => {
     container = createContainer({
+      usersRepository: new FakeUsersRepository(),
       hashPassword: async (plain) => `fake-hash:${plain}`,
       jwtSecret: JWT_SECRET,
     });
@@ -45,10 +46,7 @@ describe("Users API (integration)", () => {
   });
 
   it("POST → 201, and the injected hasher was used", async () => {
-    const res = await request(app)
-      .post(USERS)
-      .set(auth(adminToken))
-      .send(sita);
+    const res = await request(app).post(USERS).set(auth(adminToken)).send(sita);
 
     expect(res.status).toBe(201);
     expect(res.body.data).not.toHaveProperty("passwordHash");
@@ -58,9 +56,7 @@ describe("Users API (integration)", () => {
   });
 
   it("each test starts with an empty store", async () => {
-    const res = await request(app)
-      .get(USERS)
-      .set(auth(adminToken));
+    const res = await request(app).get(USERS).set(auth(adminToken));
 
     expect(res.body.meta.total).toBe(0);
   });
@@ -73,9 +69,9 @@ describe("Users API (integration)", () => {
 
     const url = `${USERS}/${body.data.id}`;
 
-    expect(
-      (await request(app).get(url).set(auth(adminToken))).status,
-    ).toBe(200);
+    expect((await request(app).get(url).set(auth(adminToken))).status).toBe(
+      200,
+    );
 
     expect(
       (
@@ -86,13 +82,13 @@ describe("Users API (integration)", () => {
       ).body.data.phone,
     ).toBe("+977-9811111111");
 
-    expect(
-      (await request(app).delete(url).set(auth(adminToken))).status,
-    ).toBe(204);
+    expect((await request(app).delete(url).set(auth(adminToken))).status).toBe(
+      204,
+    );
 
-    expect(
-      (await request(app).get(url).set(auth(adminToken))).status,
-    ).toBe(404);
+    expect((await request(app).get(url).set(auth(adminToken))).status).toBe(
+      404,
+    );
   });
 
   it("rejects requests without an access token", async () => {
@@ -101,9 +97,7 @@ describe("Users API (integration)", () => {
   });
 
   it("customers cannot list users", async () => {
-    const res = await request(app)
-      .get(USERS)
-      .set(auth(customerToken));
+    const res = await request(app).get(USERS).set(auth(customerToken));
 
     expect(res.status).toBe(403);
   });
@@ -120,9 +114,7 @@ describe("Users API (integration)", () => {
     });
 
     it("validateIdParam: GET /users/123 → 400", async () => {
-      const res = await request(app)
-        .get(`${USERS}/123`)
-        .set(auth(adminToken));
+      const res = await request(app).get(`${USERS}/123`).set(auth(adminToken));
 
       expect(res.status).toBe(400);
       expect(res.body.detail).toBe("id must be a valid UUID");
@@ -171,9 +163,7 @@ describe("Users API (integration)", () => {
 
     const fakeApp = createApp(fakeContainer);
 
-    const res = await request(fakeApp)
-      .get(USERS)
-      .set(auth(token));
+    const res = await request(fakeApp).get(USERS).set(auth(token));
 
     expect(res.body.data).toEqual([{ id: "x", firstName: "Fake" }]);
   });
