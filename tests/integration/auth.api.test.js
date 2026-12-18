@@ -2,6 +2,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createContainer } from "../../src/container.js";
+import { FakeUsersRepository } from "../fakes/users.repository.js";
 
 const AUTH = "/api/v1/auth";
 const JWT_SECRET = "integration-test-secret-at-least-32-characters";
@@ -22,8 +23,7 @@ describe("Authentication API (integration)", () => {
   let app;
   let container;
 
-  const register = () =>
-    request(app).post(`${AUTH}/register`).send(user);
+  const register = () => request(app).post(`${AUTH}/register`).send(user);
 
   const auth = (token) => ({
     Authorization: `Bearer ${token}`,
@@ -38,9 +38,9 @@ describe("Authentication API (integration)", () => {
 
   beforeEach(() => {
     container = createContainer({
+      usersRepository: new FakeUsersRepository(),
       hashPassword: async (plain) => `fake-hash:${plain}`,
-      verifyPassword: async (plain, stored) =>
-        stored === `fake-hash:${plain}`,
+      verifyPassword: async (plain, stored) => stored === `fake-hash:${plain}`,
       jwtSecret: JWT_SECRET,
     });
 
@@ -107,9 +107,7 @@ describe("Authentication API (integration)", () => {
   });
 
   it("rejects /me with an invalid access token", async () => {
-    const res = await request(app)
-      .get(`${AUTH}/me`)
-      .set(auth("invalid-token"));
+    const res = await request(app).get(`${AUTH}/me`).set(auth("invalid-token"));
 
     expect(res.status).toBe(401);
   });

@@ -1,4 +1,3 @@
-
 const toInt = (value, fallback) => {
   const n = Number.parseInt(value, 10);
   return Number.isNaN(n) ? fallback : n;
@@ -26,6 +25,10 @@ export const config = Object.freeze({
 
   port: toInt(process.env.PORT, 3000),
   host: process.env.HOST ?? "127.0.0.1",
+  databaseUrl:
+    process.env.DATABASE_URL ??
+    "postgres://users:users@127.0.0.1:5432/users_api",
+  redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
   bodyLimit: process.env.BODY_LIMIT ?? "100kb",
 
   // Authentication
@@ -33,14 +36,8 @@ export const config = Object.freeze({
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL ?? "15m",
   refreshTokenTtl: process.env.REFRESH_TOKEN_TTL ?? "7d",
 
-  accessTokenTtlSeconds: toSeconds(
-    process.env.ACCESS_TOKEN_TTL,
-    900,
-  ),
-  refreshTokenTtlDays: toDays(
-    process.env.REFRESH_TOKEN_TTL,
-    7,
-  ),
+  accessTokenTtlSeconds: toSeconds(process.env.ACCESS_TOKEN_TTL, 900),
+  refreshTokenTtlDays: toDays(process.env.REFRESH_TOKEN_TTL, 7),
 
   // Admin
   adminEmail: process.env.ADMIN_EMAIL ?? "",
@@ -57,12 +54,8 @@ export const config = Object.freeze({
   uploads: {
     driver: process.env.STORAGE_DRIVER ?? "local",
     localDir: process.env.UPLOADS_DIR ?? "uploads",
-    publicBaseUrl:
-      process.env.PUBLIC_BASE_URL ?? "http://localhost:3000",
-    maxBytes: toInt(
-      process.env.UPLOAD_MAX_BYTES,
-      5 * 1024 * 1024,
-    ),
+    publicBaseUrl: process.env.PUBLIC_BASE_URL ?? "http://localhost:3000",
+    maxBytes: toInt(process.env.UPLOAD_MAX_BYTES, 5 * 1024 * 1024),
   },
 
   // S3 storage - Assignment 2.4
